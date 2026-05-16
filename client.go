@@ -2,6 +2,7 @@ package zillowpremieragent
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"errors"
 	"fmt"
@@ -9,7 +10,6 @@ import (
 	"math"
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 )
 
@@ -19,6 +19,19 @@ func (c *Client) getBytes(ctx context.Context, path string, query url.Values) ([
 		full += "?" + query.Encode()
 	}
 	return c.doRetried(ctx, http.MethodGet, full, nil, "")
+}
+
+// getJSON fetches a path expected to return JSON, sending Accept: */*
+// and the same `Sec-Fetch-*` triple browsers use for XHRs — the
+// www.zillow.com proxy rejects requests that look too "document-like".
+func (c *Client) getJSON(ctx context.Context, path string) ([]byte, int, error) {
+	full := baseURL + path
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, full, nil)
+	if err != nil {
+		return nil, 0, fmt.Errorf("%w: %v", ErrRequestFailed, err)
+	}
+	c.setJSONHeaders(req)
+	return c.doRetriedReq(ctx, req)
 }
 
 func (c *Client) doRetried(ctx context.Context, method, rawURL string, body []byte, contentType string) ([]byte, int, error) {
@@ -49,12 +62,40 @@ func (c *Client) doRetried(ctx context.Context, method, rawURL string, body []by
 	return nil, 0, lastErr
 }
 
-func (c *Client) doRequest(ctx context.Context, method, rawURL string, body []byte, contentType string) ([]byte, int, error) {
-	c.waitForGap(ctx)
-	if ctx.Err() != nil {
-		return nil, 0, ctx.Err()
+// doRetriedReq is a variant of doRetried for callers that have
+// already built a fully-formed *http.Request (typically because they
+// need custom headers — getJSON does this for the Sec-Fetch-Site:
+// same-origin + Accept: */* combo the XHR endpoints want).
+func (c *Client) doRetriedReq(ctx context.Context, baseReq *http.Request) ([]byte, int, error) {
+	var lastErr error
+	for attempt := 0; attempt <= c.maxRetries; attempt++ {
+		if attempt > 0 {
+			wait := c.backoff(attempt)
+			select {
+			case <-ctx.Done():
+				return nil, 0, ctx.Err()
+			case <-time.After(wait):
+			}
+		}
+		req := baseReq.Clone(ctx)
+		raw, status, err := c.executeRequest(ctx, req)
+		if err == nil {
+			return raw, status, nil
+		}
+		lastErr = err
+		if errors.Is(err, ErrRateLimited) {
+			continue
+		}
+		var httpErr *HTTPError
+		if errors.As(err, &httpErr) && httpErr.StatusCode >= 500 {
+			continue
+		}
+		return nil, status, err
 	}
+	return nil, 0, lastErr
+}
 
+func (c *Client) doRequest(ctx context.Context, method, rawURL string, body []byte, contentType string) ([]byte, int, error) {
 	var bodyReader io.Reader
 	if body != nil {
 		bodyReader = bytes.NewReader(body)
@@ -64,14 +105,24 @@ func (c *Client) doRequest(ctx context.Context, method, rawURL string, body []by
 		return nil, 0, fmt.Errorf("%w: %v", ErrRequestFailed, err)
 	}
 	c.setCommonHeaders(req, contentType)
+	return c.executeRequest(ctx, req)
+}
 
+// executeRequest is the shared body of doRequest + doRetriedReq. It
+// handles rate-limit gap, request execution, body slurp, and the
+// status-code switch that surfaces ErrBotChallenge on PerimeterX 403s.
+func (c *Client) executeRequest(ctx context.Context, req *http.Request) ([]byte, int, error) {
+	c.waitForGap(ctx)
+	if ctx.Err() != nil {
+		return nil, 0, ctx.Err()
+	}
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		return nil, 0, fmt.Errorf("%w: %v", ErrRequestFailed, err)
 	}
 	defer resp.Body.Close()
 
-	raw, err := io.ReadAll(resp.Body)
+	raw, err := readDecompressed(resp)
 	if err != nil {
 		return nil, resp.StatusCode, fmt.Errorf("%w: reading body: %v", ErrRequestFailed, err)
 	}
@@ -123,9 +174,34 @@ func (c *Client) setCommonHeaders(req *http.Request, contentType string) {
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
-	if !strings.HasPrefix(req.URL.Path, "/") {
-		// no-op; defensive
+	if cookieHeader != "" {
+		req.Header.Set("Cookie", cookieHeader)
 	}
+}
+
+// setJSONHeaders is the XHR-shaped header set used by browser-side
+// JS calling the rental-manager proxy. The combination of
+// `Accept: */*`, `Sec-Fetch-Site: same-origin`, `Sec-Fetch-Mode: cors`,
+// `Sec-Fetch-Dest: empty`, and a `Referer: …/premier-agent/` is what
+// distinguishes a legitimate XHR from a page load — the proxy 403s or
+// 404s requests that look document-shaped.
+func (c *Client) setJSONHeaders(req *http.Request) {
+	ua := c.userAgent
+	c.authMu.RLock()
+	if c.auth.UserAgent != "" {
+		ua = c.auth.UserAgent
+	}
+	cookieHeader := c.auth.CookieHeader
+	c.authMu.RUnlock()
+
+	req.Header.Set("User-Agent", ua)
+	req.Header.Set("Accept", "*/*")
+	req.Header.Set("Accept-Language", "en-US,en;q=0.9")
+	req.Header.Set("Accept-Encoding", "gzip, deflate, br")
+	req.Header.Set("Referer", baseURL+"/premier-agent/")
+	req.Header.Set("Sec-Fetch-Dest", "empty")
+	req.Header.Set("Sec-Fetch-Mode", "cors")
+	req.Header.Set("Sec-Fetch-Site", "same-origin")
 	if cookieHeader != "" {
 		req.Header.Set("Cookie", cookieHeader)
 	}
@@ -150,6 +226,25 @@ func (c *Client) waitForGap(ctx context.Context) {
 		case <-time.After(wait):
 		}
 	}
+}
+
+// readDecompressed reads resp.Body while transparently handling
+// Content-Encoding: gzip. Brotli ("br") is not handled here — if
+// Zillow's proxy ever responds br, callers will see a parse error
+// (no stdlib brotli decoder; we'd add github.com/andybalholm/brotli
+// at that point). Today the proxy negotiates gzip when we send
+// `Accept-Encoding: gzip, deflate, br`.
+func readDecompressed(resp *http.Response) ([]byte, error) {
+	body := resp.Body
+	if resp.Header.Get("Content-Encoding") == "gzip" {
+		zr, err := gzip.NewReader(body)
+		if err != nil {
+			return nil, fmt.Errorf("gzip reader: %w", err)
+		}
+		defer zr.Close()
+		return io.ReadAll(zr)
+	}
+	return io.ReadAll(body)
 }
 
 func truncate(s string, n int) string {

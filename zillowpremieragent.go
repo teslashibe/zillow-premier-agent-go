@@ -29,8 +29,19 @@ import (
 )
 
 const (
-	baseURL          = "https://premieragent.zillow.com"
-	defaultUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+	// baseURL is the canonical host for authenticated Zillow Premier
+	// Agent + Rental Manager dashboards. The legacy
+	// premieragent.zillow.com host 301s/404s most paths; the actual
+	// SPA + JSON proxy live under www.zillow.com.
+	baseURL = "https://www.zillow.com"
+
+	// apiPrefix is the Rental Manager proxy path that fronts the
+	// authenticated JSON API. Every Premier Agent / Rental Manager
+	// JSON endpoint we have reverse-engineered lives under this
+	// prefix, e.g. /api/v1/users/get.
+	apiPrefix = "/rental-manager/proxy/rental-manager-api"
+
+	defaultUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.4 Safari/605.1.15"
 	defaultRetries   = 2
 	defaultRetryBase = 750 * time.Millisecond
 	defaultMinGap    = 1500 * time.Millisecond
