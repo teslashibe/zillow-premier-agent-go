@@ -10,22 +10,45 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 )
 
 func (c *Client) getBytes(ctx context.Context, path string, query url.Values) ([]byte, int, error) {
-	full := baseURL + path
+	full := baseURL + normalizePath(path)
 	if len(query) > 0 {
 		full += "?" + query.Encode()
 	}
 	return c.doRetried(ctx, http.MethodGet, full, nil, "")
 }
 
+// normalizePath reduces a full URL (which the agent sometimes passes by
+// mistake, e.g. "https://www.zillow.com/account/") to a clean leading-slash
+// path, so baseURL+path never doubles the scheme/host.
+func normalizePath(p string) string {
+	p = strings.TrimSpace(p)
+	if p == "" {
+		return "/"
+	}
+	if strings.HasPrefix(p, "http://") || strings.HasPrefix(p, "https://") || strings.HasPrefix(p, "//") {
+		if u, err := url.Parse(p); err == nil {
+			p = u.EscapedPath()
+			if u.RawQuery != "" {
+				p += "?" + u.RawQuery
+			}
+		}
+	}
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	return p
+}
+
 // getJSON fetches a path expected to return JSON, sending Accept: */*
 // and the same `Sec-Fetch-*` triple browsers use for XHRs — the
 // www.zillow.com proxy rejects requests that look too "document-like".
 func (c *Client) getJSON(ctx context.Context, path string) ([]byte, int, error) {
-	full := baseURL + path
+	full := baseURL + normalizePath(path)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, full, nil)
 	if err != nil {
 		return nil, 0, fmt.Errorf("%w: %v", ErrRequestFailed, err)
