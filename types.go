@@ -20,34 +20,34 @@ type Auth struct {
 // are a curated subset of what the API ships — the most useful flags
 // are surfaced as typed bools; the rest are flattened into Permissions.
 type User struct {
-	LoggedIn                       bool   `json:"loggedIn"`
-	UserToken                      string `json:"userToken"`
-	Email                          string `json:"email"`
-	IsEmailVerified                bool   `json:"isEmailVerified"`
-	IsIdVerified                   bool   `json:"isIdVerified"`
-	IsUserBlocked                  bool   `json:"isUserBlocked"`
-	PaymentsAccessAllowed          bool   `json:"paymentsAccessAllowed"`
-	ApplicationsEnabled            bool   `json:"applicationsEnabled"`
-	IsAcceptingApplications        bool   `json:"isAcceptingApplications"`
-	IsMultifamilyCustomer          bool   `json:"isMultifamilyCustomer"`
-	IsRocketshipCustomer           bool   `json:"isRocketshipCustomer"`
-	IsLeasingBeta                  bool   `json:"isLeasingBeta"`
-	IsPostingPathAdmin             bool   `json:"isPostingPathAdmin"`
-	IsImpersonationAllowed         bool   `json:"isImpersonationAllowed"`
-	HasAcceptedZillowRentalTerms   bool   `json:"hasAcceptedZillowRentalUserTerms"`
-	IsHousingConnector             bool   `json:"isHousingConnector"`
-	IsPropertyManagerCompanyAdmin  bool   `json:"isPropertyManagerCompanyAdmin"`
-	IsSelfServeCustomer            bool   `json:"isSelfServeCustomer"`
-	CanAccessAnalytics             bool   `json:"canAccessAnalytics"`
-	CanAccessMainAnalytics         bool   `json:"canAccessMainAnalytics"`
-	CanAccessContacts              bool   `json:"canAccessContacts"`
-	CanAccessMainContacts          bool   `json:"canAccessMainContacts"`
-	CanAccessMultiFamilyResources  bool   `json:"canAccessMultiFamilyResources"`
-	CanAccessBilling               bool   `json:"canAccessBilling"`
-	CanAccessUserManagement        bool   `json:"canAccessUserManagement"`
-	CanAddListing                  bool   `json:"canAddListing"`
-	CanUpdateListing               bool   `json:"canUpdateListing"`
-	CanRespondToReview             bool   `json:"canRespondToReview"`
+	LoggedIn                      bool   `json:"loggedIn"`
+	UserToken                     string `json:"userToken"`
+	Email                         string `json:"email"`
+	IsEmailVerified               bool   `json:"isEmailVerified"`
+	IsIdVerified                  bool   `json:"isIdVerified"`
+	IsUserBlocked                 bool   `json:"isUserBlocked"`
+	PaymentsAccessAllowed         bool   `json:"paymentsAccessAllowed"`
+	ApplicationsEnabled           bool   `json:"applicationsEnabled"`
+	IsAcceptingApplications       bool   `json:"isAcceptingApplications"`
+	IsMultifamilyCustomer         bool   `json:"isMultifamilyCustomer"`
+	IsRocketshipCustomer          bool   `json:"isRocketshipCustomer"`
+	IsLeasingBeta                 bool   `json:"isLeasingBeta"`
+	IsPostingPathAdmin            bool   `json:"isPostingPathAdmin"`
+	IsImpersonationAllowed        bool   `json:"isImpersonationAllowed"`
+	HasAcceptedZillowRentalTerms  bool   `json:"hasAcceptedZillowRentalUserTerms"`
+	IsHousingConnector            bool   `json:"isHousingConnector"`
+	IsPropertyManagerCompanyAdmin bool   `json:"isPropertyManagerCompanyAdmin"`
+	IsSelfServeCustomer           bool   `json:"isSelfServeCustomer"`
+	CanAccessAnalytics            bool   `json:"canAccessAnalytics"`
+	CanAccessMainAnalytics        bool   `json:"canAccessMainAnalytics"`
+	CanAccessContacts             bool   `json:"canAccessContacts"`
+	CanAccessMainContacts         bool   `json:"canAccessMainContacts"`
+	CanAccessMultiFamilyResources bool   `json:"canAccessMultiFamilyResources"`
+	CanAccessBilling              bool   `json:"canAccessBilling"`
+	CanAccessUserManagement       bool   `json:"canAccessUserManagement"`
+	CanAddListing                 bool   `json:"canAddListing"`
+	CanUpdateListing              bool   `json:"canUpdateListing"`
+	CanRespondToReview            bool   `json:"canRespondToReview"`
 }
 
 // UsersGetResponse is the outer envelope around the User payload.

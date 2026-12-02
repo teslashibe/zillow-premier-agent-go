@@ -3,7 +3,7 @@
 // end-user API on this site (Zillow has a separate partner program
 // requiring approval; this client is NOT that).
 //
-// Bot protection
+// # Bot protection
 //
 // premieragent.zillow.com is fronted by PerimeterX (now "HUMAN
 // Security"). Plain server-side requests return HTTP 403 with
@@ -14,7 +14,7 @@
 // cookies AND Zillow auth cookies — `zguid`, `loginmemento`,
 // `JSESSIONID`, `_csrf`).
 //
-// Operational note
+// # Operational note
 //
 // Zillow's ToS prohibit automated access. This client is intended
 // strictly for the authenticated user's own dashboard data, rate-

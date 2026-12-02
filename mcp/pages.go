@@ -3,8 +3,8 @@ package mcp
 import (
 	"context"
 
-	zpa "github.com/teslashibe/zillow-premier-agent-go"
 	"github.com/teslashibe/mcptool"
+	zpa "github.com/teslashibe/zillow-premier-agent-go"
 )
 
 // GetPathInput is the typed input for zillow_premier_agent_get_path.

@@ -19,7 +19,7 @@ var titleRe = regexp.MustCompile(`(?is)<title>\s*(.*?)\s*</title>`)
 // Useful endpoints to start with (all GET):
 //
 //   - /rental-manager/proxy/rental-manager-api/api/v1/users/get
-//       ?pageWithSensitiveInformation=false&includeSummary=false
+//     ?pageWithSensitiveInformation=false&includeSummary=false
 //
 // More endpoints will be added here as we identify them by watching
 // DevTools → Network → XHR while clicking through the
